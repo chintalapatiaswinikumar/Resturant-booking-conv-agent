@@ -2,7 +2,7 @@
 import re
 from datetime import date, datetime, timedelta
 from uuid import uuid4
-from app.database import find_available_tables, create_reservation
+from app.database import find_available_tables, create_reservation, update_reservation
 from app.seating import normalize_seating_preference
 
 REQUIRED = ["party_size","booking_date","booking_time","seating_preference","customer_name"]
@@ -35,17 +35,18 @@ def validate_details(d):
             d["customer_name"] = d["customer_name"].strip()
     return errors
 
-def lookup(d):
+def lookup(d, exclude_reservation_id=None):
     seating = normalize_seating_preference(d["seating_preference"])
-    return find_available_tables(d["party_size"],d["booking_date"],d["booking_time"],seating)
+    return find_available_tables(d["party_size"],d["booking_date"],d["booking_time"],seating,
+                                 exclude_reservation_id)
 
-def find_alternatives(d, limit=3):
+def find_alternatives(d, limit=3, exclude_reservation_id=None):
     base = datetime.strptime(d["booking_time"],"%H:%M")
     candidates = []
     for minutes in (-60,60,120,-120):
         candidate = (base+timedelta(minutes=minutes)).strftime("%H:%M")
         trial = dict(d,booking_time=candidate)
-        if not validate_details(trial) and lookup(trial):
+        if not validate_details(trial) and lookup(trial, exclude_reservation_id):
             candidates.append(candidate)
         if len(candidates) >= limit: break
     return candidates
@@ -55,3 +56,6 @@ def confirm(d, table):
     payload = dict(d, reservation_id=reservation_id)
     create_reservation(payload,table["table_id"])
     return reservation_id
+
+def modify(reservation_id, details, table):
+    return update_reservation(reservation_id, details, table["table_id"])

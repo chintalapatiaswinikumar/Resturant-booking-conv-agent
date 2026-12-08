@@ -54,7 +54,8 @@ def initialize_database(reset_demo=False):
     conn.commit()
     conn.close()
 
-def find_available_tables(party_size, booking_date, booking_time, seating_preference):
+def find_available_tables(party_size, booking_date, booking_time, seating_preference,
+                          exclude_reservation_id=None):
     conn = get_connection()
     rows = conn.execute("""
       SELECT t.table_id,t.capacity,t.seating_type
@@ -65,9 +66,11 @@ def find_available_tables(party_size, booking_date, booking_time, seating_prefer
           SELECT 1 FROM reservations r
           WHERE r.table_id=t.table_id AND r.booking_date=? AND r.booking_time=?
             AND r.status='CONFIRMED'
+            AND (? IS NULL OR r.reservation_id<>?)
         )
       ORDER BY t.capacity ASC
-    """, (party_size,seating_preference,seating_preference,booking_date,booking_time)).fetchall()
+    """, (party_size,seating_preference,seating_preference,booking_date,booking_time,
+          exclude_reservation_id,exclude_reservation_id)).fetchall()
     conn.close()
     return [dict(x) for x in rows]
 
@@ -93,6 +96,22 @@ def cancel_reservation(reservation_id):
     conn = get_connection()
     cur = conn.execute("UPDATE reservations SET status='CANCELLED' WHERE reservation_id=? AND status='CONFIRMED'",
                        (reservation_id,))
+    conn.commit()
+    changed = cur.rowcount
+    conn.close()
+    return changed == 1
+
+def update_reservation(reservation_id, details, table_id):
+    """Update an existing confirmed reservation while retaining its ID."""
+    conn = get_connection()
+    cur = conn.execute("""
+      UPDATE reservations
+      SET table_id=?, customer_name=?, party_size=?, booking_date=?, booking_time=?,
+          seating_preference=?
+      WHERE reservation_id=? AND status='CONFIRMED'
+    """, (table_id, details["customer_name"], details["party_size"],
+          details["booking_date"], details["booking_time"],
+          details["seating_preference"], reservation_id))
     conn.commit()
     changed = cur.rowcount
     conn.close()

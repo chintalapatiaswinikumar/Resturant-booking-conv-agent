@@ -1,5 +1,5 @@
 from app.dialogue import process_message
-from app.database import list_reservations
+from app.database import list_reservations, get_reservation
 import uuid
 
 def sid(): return str(uuid.uuid4())
@@ -97,3 +97,34 @@ def test_cancel_accepts_reservation_id_in_the_next_message():
     found=process_message(s, booked["reservation_id"])
     assert found["status"] == "awaiting_cancel_confirmation"
     assert found["reservation"]["reservation_id"] == booked["reservation_id"]
+
+def test_modify_confirmed_booking_updates_all_fields_and_keeps_id():
+    s=sid()
+    process_message(s,"Book a table for 2 tomorrow at 6 pm indoor; booking name is Sam Lee")
+    booked=process_message(s,"yes")
+    rid=booked["reservation_id"]
+    change=process_message(s,
+        f"Change reservation {rid} to 5 guests tomorrow at 8 pm outdoor; change name to Priya Shah")
+    assert change["status"] == "awaiting_confirmation"
+    assert change["booking_details"] == {
+        "party_size":5, "booking_date":change["booking_details"]["booking_date"],
+        "booking_time":"20:00", "seating_preference":"outdoor", "customer_name":"Priya Shah"}
+    done=process_message(s,"yes")
+    assert done["status"] == "modified"
+    assert done["reservation_id"] == rid
+    saved=get_reservation(rid)
+    assert saved["party_size"] == 5
+    assert saved["booking_time"] == "20:00"
+    assert saved["seating_preference"] == "outdoor"
+    assert saved["customer_name"] == "Priya Shah"
+
+def test_modify_last_booking_supports_natural_language_party_size():
+    s=sid()
+    process_message(s,"Book a table for 2 tomorrow at 6 pm indoor; booking name is Sam Lee")
+    booked=process_message(s,"yes")
+    proposed=process_message(s,"can you increase it from 2 to 5")
+    assert proposed["status"] == "awaiting_confirmation"
+    assert proposed["booking_details"]["party_size"] == 5
+    done=process_message(s,"yes")
+    assert done["status"] == "modified"
+    assert done["reservation_id"] == booked["reservation_id"]

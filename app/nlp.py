@@ -41,7 +41,7 @@ def extract_entities(text: str) -> dict:
     entities = {}
 
     party = re.search(
-        rf"\b(?:for|party\s+of|table\s+for|part(?:y)?\s*size|size)\s*({NUM})\b|\b({NUM})\s*(?:people|persons|guests)\b",
+        rf"\b(?:for|party\s+of|table\s+for|part(?:y)?\s*size|size|to)\s*({NUM})\b|\b({NUM})\s*(?:people|persons|guests)\b",
         t
     )
     if party:
@@ -60,6 +60,12 @@ def extract_entities(text: str) -> dict:
     )
     if name_match:
         entities["customer_name"] = name_match.group(1).strip()
+    else:
+        name_change = re.search(
+            r"\b(?:change|set|update)\s+(?:my\s+)?(?:booking\s+)?name\s+(?:to)\s+"
+            r"([A-Za-z]+(?:[ '-][A-Za-z]+){0,3})", text, re.IGNORECASE)
+        if name_change:
+            entities["customer_name"] = name_change.group(1).strip()
 
     time_match = re.search(r"\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b", t)
     if time_match:

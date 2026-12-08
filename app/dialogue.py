@@ -2,7 +2,7 @@
 import re
 from copy import deepcopy
 from app.nlp import detect_intent, extract_entities
-from app.booking import REQUIRED, validate_details, lookup, find_alternatives, confirm
+from app.booking import REQUIRED, validate_details, lookup, find_alternatives, confirm, modify
 from app.database import get_reservation, cancel_reservation
 
 SESSIONS = {}
@@ -50,6 +50,21 @@ def _is_booking_name(value):
     return (bool(re.fullmatch(r"[A-Za-z][A-Za-z .'-]{0,79}", value.strip()))
             and value.casefold().strip() not in {"yes", "y", "no", "n", "cancel", "confirm"})
 
+def _is_modify_request(text):
+    """Use clear edit language as well as the statistical intent classifier."""
+    return bool(re.search(r"\b(?:change|update|modify|move|reschedule|increase|decrease|rename|set)\b", text, re.I))
+
+def _load_reservation_for_modification(state, reservation_id):
+    record = get_reservation(reservation_id)
+    if not record:
+        return None
+    if record["status"] != "CONFIRMED":
+        return False
+    state["intent"] = "modify"
+    state["modifying_reservation_id"] = reservation_id
+    state["details"] = {field: record[field] for field in REQUIRED}
+    return record
+
 def process_message(session_id: str, message: str):
     text = message.strip()
     low = text.lower()
@@ -62,8 +77,18 @@ def process_message(session_id: str, message: str):
     if state["status"] == "awaiting_confirmation":
         if low in {"yes","y","confirm","confirm booking","please confirm"}:
             table = state["candidate_tables"][0]
-            rid = confirm(state["details"],table)
             final = deepcopy(state["details"])
+            modifying_id = state.get("modifying_reservation_id")
+            if modifying_id:
+                if not modify(modifying_id, final, table):
+                    return {"reply":"That reservation is no longer available to update.", "status":"not_found"}
+                state.update(_new_state())
+                state["status"] = "completed"
+                state["last_reservation_id"] = modifying_id
+                return {"reply":f"Reservation {modifying_id} updated. Summary: {_summary(final, table)}.",
+                        "status":"modified", "reservation_id":modifying_id,
+                        "booking_summary":final, "table":table}
+            rid = confirm(final,table)
             state.update(_new_state())
             state["status"] = "completed"
             state["last_reservation_id"] = rid
@@ -136,6 +161,25 @@ def process_message(session_id: str, message: str):
     intent = detect_intent(text)
     entities = extract_entities(text)
 
+    # A confirmed booking can be modified by ID in any session, or by referring
+    # to "my booking" in the same chat. Load its current details first, then
+    # merge only the fields the user asked to change.
+    is_modify = intent == "modify" or _is_modify_request(text)
+    if is_modify and not state.get("modifying_reservation_id") and not state["details"]:
+        reservation_id = rid_match.group(0) if rid_match else state.get("last_reservation_id")
+        if not reservation_id:
+            return {"reply":"Please provide the reservation ID you want to change (for example RB-1234ABCD).",
+                    "status":"needs_reservation_id"}
+        record = _load_reservation_for_modification(state, reservation_id)
+        if record is None:
+            return {"reply":f"I couldn't find reservation {reservation_id}. Please check the ID.", "status":"not_found"}
+        if record is False:
+            return {"reply":f"Reservation {reservation_id} is not active and cannot be changed.", "status":"not_modifiable"}
+        if not any(field in entities for field in REQUIRED):
+            return {"reply":"What would you like to change? You can update the party size, date, time, seating preference, or booking name.",
+                    "status":"collecting", "intent":"modify",
+                    "collected":deepcopy(state["details"])}
+
     # After the name prompt, accept a plain answer such as "Priya Shah".
     if (_missing(state["details"]) == ["customer_name"]
             and "customer_name" not in entities and _is_booking_name(text)):
@@ -169,9 +213,10 @@ def process_message(session_id: str, message: str):
         return {"reply":FIELD_QUESTIONS[field],"status":"collecting","missing":missing,
                 "intent":state["intent"],"collected":deepcopy(state["details"])}
 
-    tables = lookup(state["details"])
+    modifying_id = state.get("modifying_reservation_id")
+    tables = lookup(state["details"], modifying_id)
     if not tables:
-        alternatives = find_alternatives(state["details"])
+        alternatives = find_alternatives(state["details"], exclude_reservation_id=modifying_id)
         state["alternatives"] = alternatives
         if alternatives:
             readable = ", ".join(alternatives)
