@@ -3,5 +3,5 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
-# restaurant.db
+restaurant.db
 .idea/
