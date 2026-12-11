@@ -127,25 +127,3 @@ Other endpoints:
 ## 8. Architecture summary
 
 User → Streamlit → FastAPI → NLP preprocessing/intent/entity extraction → dialogue manager/state → validation and booking service → SQLite mock inventory/reservations → response.
-
-See `docs/architecture.md` and `docs/report_draft.md`.
-
-## 9. Four-person ownership plan (must be agreed and evidenced by your group)
-
-Suggested division only; replace placeholders with actual names, registration numbers, actual work, commits and video timestamps:
-1. Member 1 — NLP: intent classification, entity extraction, NLP tests (`app/nlp.py`, `tests/test_nlp.py`).
-2. Member 2 — Dialogue: state, follow-ups, corrections, confirmation (`app/dialogue.py`, dialogue tests).
-3. Member 3 — Booking/database: validation, mock tables, alternatives, reservation writes (`app/booking.py`, `app/database.py`).
-4. Member 4 — API/UI/integration: FastAPI, Streamlit, integration tests, README (`app/api.py`, `app/ui.py`).
-
-Do not fabricate commits or claim another person's work. Each member must make meaningful commits and be able to explain and run their component.
-
-## 10. Submission items still requiring your group
-
-- Run and verify locally; fix any environment-specific issues.
-- Use BITS Prayogshala for development/testing as instructed; capture genuine screenshots of your own execution.
-- Create a GitHub repository, add faculty access, maintain readable commits, and create tag `assignment-1`.
-- Fill in all four members' names, registration numbers, real module ownership, commit/PR links and video timestamps.
-- Record a 12–20 minute screen-and-voice Microsoft Stream demo with all four members identified and each member explaining/running their module.
-- Add the actual Stream link and GitHub link to the report.
-- Review and adapt all report text; acknowledge meaningful AI assistance and cite sources.
