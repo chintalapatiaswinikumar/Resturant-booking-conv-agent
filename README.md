@@ -72,36 +72,6 @@ pytest -v
 
 The tests use synthetic data and reset the local demo database before each test. Review the actual test output from your machine and record it in the report. Do not claim a test passed unless it actually ran and passed.
 
-## 4. Five required demonstration scenarios
-
-### UC-01 — Full booking request
-`Book a table for 4 tomorrow at 7 pm by the window`
-Expected: extract all fields, check mock inventory, offer a table and ask for confirmation. Reply `yes`; expect reservation ID.
-
-### UC-02 — Missing information / multi-turn
-`I want to book a table`
-Expected: ask party size. Reply `five`; assistant should retain 5 and ask for date. Continue with `tomorrow`, `7 pm`, `indoor`, then confirm.
-
-### UC-03 — Unavailable time and alternatives
-`Book a table for 4 today at 7 pm window`
-The demo database seeds two conflicting reservations covering today's 19:00 window-table inventory. Expected: nearby available times.
-
-### UC-04 — User correction
-`Book a table for 3 tomorrow at 6 pm indoor`
-Then: `Make it Friday instead`
-Expected: preserve party size/time/seating, update date, and re-check availability before asking for confirmation again.
-
-### UC-05 — Cancel confirmed reservation
-Create a booking and confirm it. Then send `cancel reservation RB-XXXXXXXX` using the real ID returned. Expected: retrieve matching reservation, ask confirmation, cancel only after `yes`.
-
-## 5. Negative and edge cases
-- Party size 20: reject because supported party size is 1–12.
-- 2 am: reject because restaurant hours are 10:00–22:00.
-- Unknown reservation ID: report no matching record.
-- Declining confirmation: no reservation write.
-- Blank input: request a message.
-- Unavailable slot with no nearby alternatives: ask user to change details.
-
 ## 6. Mock data and reset
 
 `data/restaurant.db` is created automatically. Ten synthetic tables are seeded. Demo reservations occupy all window-table inventory for a known slot (today, 19:00, window, party size 4) to demonstrate alternatives. No real restaurant inventory, customer data, payment, email or external service is used.
