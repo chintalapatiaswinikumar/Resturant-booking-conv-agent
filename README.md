@@ -72,7 +72,7 @@ pytest -v
 
 The tests use synthetic data and reset the local demo database before each test. Review the actual test output from your machine and record it in the report. Do not claim a test passed unless it actually ran and passed.
 
-## 6. Mock data and reset
+## 4. Mock data and reset
 
 `data/restaurant.db` is created automatically. Ten synthetic tables are seeded. Demo reservations occupy all window-table inventory for a known slot (today, 19:00, window, party size 4) to demonstrate alternatives. No real restaurant inventory, customer data, payment, email or external service is used.
 
@@ -81,7 +81,7 @@ To reset the database, stop the API, delete `data/restaurant.db`, then restart t
 python -c "from app.database import initialize_database; initialize_database(reset_demo=True)"
 ```
 
-## 7. API example
+## 5. API example
 
 ```bash
 curl -X POST http://127.0.0.1:8000/chat \
@@ -94,6 +94,6 @@ Other endpoints:
 - `GET /reservations`
 - `POST /chat`
 
-## 8. Architecture summary
+## 6. Architecture summary
 
 User → Streamlit → FastAPI → NLP preprocessing/intent/entity extraction → dialogue manager/state → validation and booking service → SQLite mock inventory/reservations → response.
